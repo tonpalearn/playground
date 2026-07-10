@@ -80,12 +80,30 @@ input:focus, textarea:focus { border-color: color-mix(in srgb, var(--pink) 55%, 
 .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .info-card { border: 1px solid var(--line); border-radius: 24px; background: #fff; padding: 18px; }
 .info-card li { margin: 7px 0; }
+.crm-shell { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding: 24px 0 56px; }
+.crm-hero-panel { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: stretch; margin-bottom: 18px; }
+.crm-hero-panel > div, .crm-metrics, .lead-list-panel, .lead-detail-panel { border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 94%, transparent); border-radius: 30px; box-shadow: var(--shadow); padding: 22px; }
+.crm-auth-box { display: grid; gap: 12px; align-content: center; }
+.crm-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.metric-card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 16px; }
+.metric-card b { display: block; font-family: 'Fraunces','Noto Sans Thai',serif; font-size: clamp(24px, 3vw, 38px); line-height: 1; }
+.metric-card span { color: var(--muted); font-weight: 800; }
+.crm-workspace { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; }
+.compact { margin-bottom: 12px; }
+.lead-list { display: grid; gap: 10px; max-height: 680px; overflow: auto; padding-right: 4px; }
+.crm-lead-card { text-align: left; border: 1px solid var(--line); border-radius: 20px; background: #fff; padding: 14px; color: var(--ink); display: grid; gap: 3px; transition: .18s transform, .18s border, .18s box-shadow; }
+.crm-lead-card:hover, .crm-lead-card.selected { transform: translateY(-1px); border-color: color-mix(in srgb, var(--pink) 55%, var(--mint)); box-shadow: 0 12px 28px rgba(0,0,0,.07); }
+.crm-lead-card span, .crm-lead-card small { color: var(--muted); }
+.crm-result-grid { margin-top: 18px; }
+.small-lead { font-size: 18px; }
+
 @media (max-width: 900px) {
-  .customer-shell { width: min(100% - 20px, 1120px); padding-top: 10px; }
-  .customer-hero, .input-grid, .radio-grid, .result-grid { grid-template-columns: 1fr; }
-  .customer-hero > div, .form-panel, .result-panel { border-radius: 26px; }
+  .customer-shell, .crm-shell { width: min(100% - 20px, 1120px); padding-top: 10px; }
+  .customer-hero, .input-grid, .radio-grid, .result-grid, .crm-hero-panel, .crm-metrics, .crm-workspace { grid-template-columns: 1fr; }
+  .customer-hero > div, .form-panel, .result-panel, .crm-hero-panel > div, .lead-list-panel, .lead-detail-panel, .crm-metrics { border-radius: 26px; }
   .summary-card { min-height: auto; }
   .section-head { grid-template-columns: 40px 1fr; }
   .step-mark { width: 36px; height: 36px; }
+  .lead-list { max-height: none; }
   h1 { font-size: 44px; }
 }
