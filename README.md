@@ -1,0 +1,127 @@
+# BabyAndMom Readiness App
+
+Production-ready Next.js app for the BabyAndMom Fertility & Mom Readiness Quiz.
+
+## Stack
+
+- Next.js App Router + TypeScript
+- Vercel deployment target
+- Supabase Postgres persistence through server-side BFF API routes
+- Mobile-first responsive UI
+- Claim-safe wellness/supplement copy
+
+## What it does
+
+1. Landing page for “เช็กความพร้อมก่อนมีลูก”
+2. Stateful quiz
+3. Generates stage/result/tags
+4. Captures name + LINE/phone
+5. POSTs lead through BFF route `/api/leads`
+6. Saves to Supabase when env is configured; falls back to demo mode locally
+7. Shows LINE preview and CRM/admin view
+
+## Local dev
+
+```bash
+cd /Users/ckawin/hermes/projects/BabyAndMom/readiness-app
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+Health check:
+
+```text
+http://localhost:3000/api/health
+```
+
+## Supabase setup
+
+1. Create a Supabase project.
+2. Open SQL Editor.
+3. Run `supabase/schema.sql`.
+4. Add Vercel environment variables:
+
+```bash
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
+ADMIN_API_TOKEN=choose-a-secret-token
+NEXT_PUBLIC_LINE_OA_URL=https://lin.ee/YOUR_LINE_OA
+```
+
+Important: `SUPABASE_SERVICE_ROLE_KEY` is only used in server-side API routes. Never expose it in client code.
+
+## BFF API design
+
+### `POST /api/leads`
+
+Payload:
+
+```json
+{
+  "name": "คุณเมย์",
+  "contact": "maybaby",
+  "consent": true,
+  "source": "readiness-app",
+  "answers": {
+    "stage": "ivf",
+    "age": "35plus",
+    "concern": "lining",
+    "treatment": "ivfplan"
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "ok": true,
+  "mode": "supabase | demo",
+  "lead": {},
+  "result": {},
+  "nurture": []
+}
+```
+
+### `GET /api/admin/leads`
+
+- Returns latest 50 leads.
+- If `ADMIN_API_TOKEN` is set, call with header:
+
+```bash
+Authorization: Bearer YOUR_ADMIN_API_TOKEN
+```
+
+## Deploy to GitHub + Vercel
+
+```bash
+git init
+git add -A
+git commit -m "Initial BabyAndMom readiness app"
+gh repo create upwellness/babyandmom-readiness-app --private --source=. --remote=origin --push
+```
+
+Then import `upwellness/babyandmom-readiness-app` in Vercel and set env vars above.
+
+## Claim safety
+
+Avoid:
+
+- กินแล้วท้อง
+- เพิ่มโอกาส IVF กี่ %
+- รักษา PCOS / endometriosis / มีบุตรยาก
+- ทำให้ไข่ดีขึ้นแน่นอน
+
+Use:
+
+- สนับสนุนโภชนาการ
+- เตรียมความพร้อมด้านโภชนาการ
+- ใช้ร่วมกับการดูแลจากแพทย์
+- ข้อมูลเพื่อการศึกษา ไม่ใช่การวินิจฉัยหรือรักษา
