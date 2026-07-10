@@ -1,217 +1,209 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { buildNurture, evaluateAnswers, questions, ResultProfile } from "@/lib/quiz";
+import { FormEvent, useMemo, useState } from "react";
+import { evaluateAnswers, questions, ResultProfile } from "@/lib/quiz";
 
-type Screen = "landing" | "quiz" | "result" | "line" | "crm";
-type ApiLead = { id: string; created_at: string; name: string; contact: string; segment: string; score: number; tags: string[]; result?: ResultProfile; source?: string };
+type ApiLead = {
+  id: string;
+  created_at: string;
+  name: string;
+  contact: string;
+  segment: string;
+  score: number;
+  tags: string[];
+  result: ResultProfile;
+};
+
+type SubmitState = "idle" | "saving" | "success" | "error";
+
+const defaultAnswers = {
+  stage: "",
+  age: "",
+  concern: "",
+  treatment: "",
+};
 
 function tagClass(index: number) {
   return index % 3 === 0 ? "badge blue" : index % 3 === 1 ? "badge green" : "badge orange";
 }
 
 export default function Home() {
-  const [screen, setScreen] = useState<Screen>("landing");
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [name, setName] = useState("คุณเมย์");
-  const [contact, setContact] = useState("maybaby");
-  const [consent, setConsent] = useState(true);
-  const [apiLead, setApiLead] = useState<ApiLead | null>(null);
-  const [apiMode, setApiMode] = useState("demo");
-  const [saving, setSaving] = useState(false);
-  const [adminLeads, setAdminLeads] = useState<ApiLead[]>([]);
+  const [name, setName] = useState("");
+  const [contact, setContact] = useState("");
+  const [note, setNote] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>(defaultAnswers);
+  const [status, setStatus] = useState<SubmitState>("idle");
+  const [message, setMessage] = useState("");
+  const [lead, setLead] = useState<ApiLead | null>(null);
 
-  const result = useMemo(() => evaluateAnswers(answers), [answers]);
-  const progress = Math.round(((step + 1) / questions.length) * 100);
-  const q = questions[step];
-  const activeTags = apiLead?.tags || result.tags;
-  const displayLeads = apiLead
-    ? [apiLead, ...adminLeads.filter((lead) => lead.id !== apiLead.id)]
-    : adminLeads;
+  const resultPreview = useMemo(() => evaluateAnswers(answers), [answers]);
+  const allAnswered = questions.every((question) => Boolean(answers[question.key]));
+  const canSubmit = name.trim() && contact.trim() && consent && allAnswered && status !== "saving";
 
-  function go(next: Screen) {
-    setScreen(next);
-    if (next === "crm") loadAdminLeads();
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function start() {
-    setStep(0);
-    setScreen("quiz");
-  }
-
-  function choose(key: string, value: string) {
+  function setAnswer(key: string, value: string) {
     setAnswers((prev) => ({ ...prev, [key]: value }));
   }
 
-  async function submitLead() {
-    setSaving(true);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canSubmit) {
+      setStatus("error");
+      setMessage("กรุณากรอกข้อมูลให้ครบและยินยอมก่อนส่งข้อมูล");
+      return;
+    }
+
+    setStatus("saving");
+    setMessage("");
+    setLead(null);
+
     try {
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, contact, consent, source: "readiness-app", answers }),
+        body: JSON.stringify({
+          name,
+          contact,
+          consent,
+          source: "customer-form",
+          note,
+          answers,
+        }),
       });
       const json = await response.json();
-      if (!response.ok || !json.ok) throw new Error(json.error || "submit failed");
-      setApiLead(json.lead);
-      setApiMode(json.mode);
-      setScreen("result");
+      if (!response.ok || !json.ok) {
+        throw new Error(json.message || json.error || "ส่งข้อมูลไม่สำเร็จ");
+      }
+      setLead(json.lead);
+      setStatus("success");
+      setMessage("ส่งข้อมูลสำเร็จ ทีมงาน BabyAndMom จะติดต่อกลับตามช่องทางที่คุณให้ไว้");
     } catch (error) {
-      console.error(error);
-      alert("ส่งข้อมูลไม่สำเร็จ โปรดลองใหม่");
-    } finally {
-      setSaving(false);
+      setStatus("error");
+      setMessage(error instanceof Error ? error.message : "ส่งข้อมูลไม่สำเร็จ โปรดลองใหม่");
     }
   }
-
-  async function loadAdminLeads() {
-    const response = await fetch("/api/admin/leads");
-    const json = await response.json();
-    if (json.ok) {
-      setAdminLeads(json.leads || []);
-      setApiMode(json.mode);
-    }
-  }
-
-  function next() {
-    if (!answers[q.key]) {
-      alert("เลือกคำตอบก่อนนะครับ");
-      return;
-    }
-    if (step < questions.length - 1) setStep(step + 1);
-    else submitLead();
-  }
-
-  const lineMessages = [
-    `สวัสดีค่ะ ${name} ผลประเมินของคุณคือ ${result.segment}`,
-    `Checklist ที่เหมาะกับคุณ: ${result.nextAction}`,
-    "ข้อมูลนี้เพื่อการศึกษา ใช้ร่วมกับคำแนะนำจากแพทย์นะคะ",
-    `ทีมงานสามารถแนะนำ nutrition support ที่เกี่ยวข้องกับ stage นี้ได้ค่ะ`,
-  ];
 
   return (
-    <main className="app-shell">
-      <nav className="topbar">
-        <button className="brand" onClick={() => go("landing")}><span className="logo">🫶</span><span>BabyAndMom Readiness OS</span></button>
-        <div className="nav-actions">
-          <button onClick={() => go("landing")}>Landing</button>
-          <button onClick={start}>Quiz</button>
-          <button onClick={() => go("crm")}>CRM</button>
-        </div>
-      </nav>
-
-      <aside className="state-panel">
-        <h3>Review State</h3>
-        <p><b>Screen:</b> {screen}</p>
-        <p><b>Mode:</b> {apiMode === "supabase" ? "Supabase connected" : "Demo mode"}</p>
-        <p><b>Segment:</b> {result.segment}</p>
-        <div className="tag-list">{activeTags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}</div>
-      </aside>
-
-      {screen === "landing" && (
-        <section className="hero screen-card">
-          <div>
-            <span className="eyebrow">Free Quiz • LINE Capture • Claim-safe Nutrition Bridge</span>
-            <h1>เช็กความพร้อม<br/>ก่อนมีลูก</h1>
-            <p className="lead">ตอบ 4 คำถามเพื่อรู้ stage, priorities, คำถามเตรียมคุยหมอ และ nutrition focus ที่เกี่ยวข้องกับเป้าหมายของคุณ</p>
-            <div className="cta-row">
-              <button className="primary" onClick={start}>เริ่มเช็กฟรี →</button>
-              <button className="secondary" onClick={() => go("crm")}>ดู CRM หลังบ้าน</button>
-            </div>
-            <p className="disclaimer">ข้อมูลเพื่อการศึกษา ไม่ใช่การวินิจฉัยหรือรักษา ใช้ร่วมกับการดูแลจากแพทย์</p>
+    <main className="customer-shell">
+      <section className="customer-hero">
+        <div>
+          <span className="eyebrow">BabyAndMom Fertility & Mom Readiness</span>
+          <h1>เช็กความพร้อมก่อนมีลูก</h1>
+          <p className="lead">
+            กรอกแบบฟอร์มนี้เพื่อรับผลประเมินเบื้องต้นและ checklist ที่ตรงกับ stage ของคุณ
+            ข้อมูลจะถูกบันทึกเข้า Supabase จริงผ่าน server-side API ไม่ใช่ mock
+          </p>
+          <div className="trust-row">
+            <span>บันทึกเข้า Supabase</span>
+            <span>ไม่เปิดเผย service key ฝั่ง browser</span>
+            <span>Claim-safe wellness copy</span>
           </div>
-          <div className="phone">
-            <div className="notch" />
-            <div className="phone-body">
-              <b>BabyAndMom Quiz</b>
-              <div className="mini-progress"><span /></div>
-              <div className="phone-card">
-                <strong>ตอนนี้คุณอยู่ช่วงไหน?</strong>
-                <p>พยายามมีลูก / IVF / ตั้งครรภ์ / หลังคลอด</p>
-                <button className="primary small" onClick={start}>ตอบต่อ</button>
-              </div>
+          <p className="disclaimer">
+            ข้อมูลนี้เพื่อการศึกษาและการเตรียมความพร้อม ไม่ใช่การวินิจฉัยหรือรักษา ใช้ร่วมกับคำแนะนำจากแพทย์เสมอ
+          </p>
+        </div>
+        <div className="summary-card">
+          <p className="muted">Preview Segment</p>
+          <h2>{resultPreview.segment}</h2>
+          <div className="score-pill">Readiness {resultPreview.score}/100</div>
+          <div className="tag-list">
+            {resultPreview.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}
+          </div>
+        </div>
+      </section>
+
+      <form className="real-form" onSubmit={submit}>
+        <section className="form-panel">
+          <div className="section-head">
+            <span className="step-mark">1</span>
+            <div>
+              <h2>ข้อมูลติดต่อ</h2>
+              <p>ใช้สำหรับส่งผลประเมินและให้ทีมงานติดต่อกลับ</p>
             </div>
+          </div>
+          <div className="input-grid">
+            <label>
+              ชื่อ / ชื่อเล่น
+              <input value={name} onChange={(event) => setName(event.target.value)} placeholder="เช่น เมย์" required />
+            </label>
+            <label>
+              LINE ID หรือเบอร์โทร
+              <input value={contact} onChange={(event) => setContact(event.target.value)} placeholder="เช่น maybaby หรือ 08x-xxx-xxxx" required />
+            </label>
           </div>
         </section>
-      )}
 
-      {screen === "quiz" && (
-        <section className="screen-card quiz-card">
-          <div className="progress"><span style={{ width: `${progress}%` }} /></div>
-          <p className="muted">ข้อ {step + 1} / {questions.length}</p>
-          <h2>{q.title}</h2>
-          <p className="lead small-lead">{q.desc}</p>
-          <div className="options">
-            {q.options.map((option) => (
-              <button
-                className={answers[q.key] === option.value ? "option selected" : "option"}
-                key={option.value}
-                onClick={() => choose(q.key, option.value)}
-              >
-                <strong>{option.title}</strong><span>{option.desc}</span>
-              </button>
+        <section className="form-panel">
+          <div className="section-head">
+            <span className="step-mark">2</span>
+            <div>
+              <h2>สถานการณ์ของคุณ</h2>
+              <p>เลือกคำตอบที่ใกล้เคียงที่สุดเพื่อให้ระบบจัด segment และ tag ให้ถูกต้อง</p>
+            </div>
+          </div>
+          <div className="question-list">
+            {questions.map((question) => (
+              <fieldset className="question-block" key={question.key}>
+                <legend>{question.title}</legend>
+                <p>{question.desc}</p>
+                <div className="radio-grid">
+                  {question.options.map((option) => (
+                    <label className={answers[question.key] === option.value ? "radio-card selected" : "radio-card"} key={option.value}>
+                      <input
+                        type="radio"
+                        name={question.key}
+                        value={option.value}
+                        checked={answers[question.key] === option.value}
+                        onChange={() => setAnswer(question.key, option.value)}
+                        required
+                      />
+                      <span><b>{option.title}</b><small>{option.desc}</small></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             ))}
           </div>
-          {step === questions.length - 1 && (
-            <div className="contact-box">
-              <label>ชื่อเล่น<input value={name} onChange={(e) => setName(e.target.value)} /></label>
-              <label>LINE ID / เบอร์โทร<input value={contact} onChange={(e) => setContact(e.target.value)} /></label>
-              <label className="consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> ยินยอมให้ส่งผลประเมินและ checklist ทางช่องทางติดต่อ</label>
-            </div>
-          )}
-          <div className="cta-row between">
-            <button className="secondary" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>← ย้อนกลับ</button>
-            <button className="primary" disabled={saving || (step === questions.length - 1 && !consent)} onClick={next}>{saving ? "กำลังส่ง..." : step === questions.length - 1 ? "ดูผลประเมิน →" : "ถัดไป →"}</button>
-          </div>
         </section>
-      )}
 
-      {screen === "result" && (
-        <section className="screen-card result-screen">
-          <div className="result-top">
-            <div className="score-ring"><b>{result.score}</b></div>
+        <section className="form-panel">
+          <div className="section-head">
+            <span className="step-mark">3</span>
             <div>
-              <span className="eyebrow">{result.segment}</span>
-              <h1>{result.title}</h1>
-              <p className="lead">{result.desc}</p>
-              <div className="tag-list">{activeTags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}</div>
-              <button className="primary" onClick={() => go("line")}>Preview LINE Follow-up →</button>
+              <h2>รายละเอียดเพิ่มเติม</h2>
+              <p> optional — บอกสิ่งที่อยากให้ทีมงานช่วยดูเพิ่ม</p>
+            </div>
+          </div>
+          <label className="full-label">
+            สิ่งที่อยากถาม / เป้าหมายตอนนี้
+            <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="เช่น กำลังจะเริ่ม IVF เดือนหน้า อยากเตรียมโภชนาการและคำถามคุยแพทย์" rows={4} />
+          </label>
+          <label className="consent-line">
+            <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />
+            <span>ยินยอมให้ BabyAndMom เก็บข้อมูลนี้เพื่อส่งผลประเมิน checklist และติดต่อกลับตามช่องทางที่ให้ไว้</span>
+          </label>
+          <button className="submit-button" disabled={!canSubmit} type="submit">
+            {status === "saving" ? "กำลังบันทึกเข้า Supabase..." : "ส่งข้อมูลและรับผลประเมิน"}
+          </button>
+          {message && <div className={status === "success" ? "notice success" : "notice error"}>{message}</div>}
+        </section>
+      </form>
+
+      {lead && (
+        <section className="result-panel">
+          <div>
+            <span className="eyebrow">บันทึกสำเร็จ #{lead.id.slice(0, 8)}</span>
+            <h2>{lead.result.title}</h2>
+            <p>{lead.result.desc}</p>
+            <div className="tag-list">
+              {lead.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}
             </div>
           </div>
           <div className="result-grid">
-            <Info title="Top Priorities" items={result.priorities} />
-            <Info title="คำถามที่ควรถามแพทย์" items={result.doctorQuestions} />
-            <Info title="Nutrition Focus" items={result.nutrition} />
-            <article className="info-card"><h3>Product Bridge</h3><p>{result.productBridge}</p><p className="disclaimer">ไม่สัญญาผลลัพธ์ด้านการตั้งครรภ์ ใช้คำว่า “สนับสนุนโภชนาการ / เตรียมความพร้อม”</p></article>
-          </div>
-        </section>
-      )}
-
-      {screen === "line" && (
-        <section className="screen-card line-preview">
-          <h1>LINE Follow-up Preview</h1>
-          <div className="chat">
-            {lineMessages.map((message, idx) => <div className={idx === 2 ? "bubble me" : "bubble"} key={message}>{message}</div>)}
-          </div>
-          <button className="primary" onClick={() => go("crm")}>ดู CRM หลังบ้าน →</button>
-        </section>
-      )}
-
-      {screen === "crm" && (
-        <section className="screen-card crm-screen">
-          <div className="crm-sidebar"><h2>BabyAndMom CRM</h2><p>Lead capture → tags → next action</p><button onClick={loadAdminLeads}>Refresh leads</button></div>
-          <div className="crm-main">
-            <div className="kpis"><Kpi label="Quiz Starts" value="124"/><Kpi label="Completed" value="81"/><Kpi label="LINE Captured" value={String(adminLeads.length || 1)}/><Kpi label="High Intent" value="17"/></div>
-            <h2>Latest Leads</h2>
-            {(displayLeads.length ? displayLeads : [{ id: "current", created_at: new Date().toISOString(), name, contact, segment: result.segment, score: result.score, tags: activeTags }]).map((lead) => (
-              <article className="lead-row" key={lead.id}>
-                <div><b>{lead.name}</b><p>{lead.contact} • {lead.segment} • score {lead.score}</p><div className="tag-list">{lead.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}</div></div>
-              </article>
-            ))}
-            <h2>7-Day Nurture Plan</h2>
-            <div className="timeline">{buildNurture(result).map((item, idx) => <div className="day" key={item}><b>Day {idx}</b><span>{item}</span></div>)}</div>
+            <Info title="สิ่งที่ควรโฟกัส" items={lead.result.priorities} />
+            <Info title="คำถามเตรียมคุยแพทย์" items={lead.result.doctorQuestions} />
+            <Info title="Nutrition Focus" items={lead.result.nutrition} />
+            <article className="info-card"><h3>Product Bridge</h3><p>{lead.result.productBridge}</p></article>
           </div>
         </section>
       )}
@@ -221,8 +213,4 @@ export default function Home() {
 
 function Info({ title, items }: { title: string; items: string[] }) {
   return <article className="info-card"><h3>{title}</h3><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></article>;
-}
-
-function Kpi({ label, value }: { label: string; value: string }) {
-  return <div className="kpi"><b>{value}</b><span>{label}</span></div>;
 }

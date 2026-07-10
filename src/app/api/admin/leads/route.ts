@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { buildNurture, resultProfiles } from "@/lib/quiz";
-import { demoLeads, getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
 function authorized(request: Request) {
   const token = process.env.ADMIN_API_TOKEN;
@@ -16,20 +16,10 @@ export async function GET(request: Request) {
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    const fallback = demoLeads.length
-      ? demoLeads
-      : [{
-          id: "demo_seed",
-          created_at: new Date().toISOString(),
-          name: "คุณเมย์",
-          contact: "maybaby",
-          segment: resultProfiles.ivf.segment,
-          score: resultProfiles.ivf.score,
-          tags: [...resultProfiles.ivf.tags, "LINE_CAPTURED"],
-          result: resultProfiles.ivf,
-          source: "demo",
-        }];
-    return NextResponse.json({ ok: true, mode: "demo", leads: fallback.slice(0, 50), nurture: buildNurture(resultProfiles.ivf) });
+    return NextResponse.json(
+      { ok: false, error: "SUPABASE_NOT_CONFIGURED", message: "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel." },
+      { status: 503 },
+    );
   }
 
   const { data, error } = await supabase
@@ -39,9 +29,9 @@ export async function GET(request: Request) {
     .limit(50);
 
   if (error) {
-    console.error("Supabase select error", error);
-    return NextResponse.json({ ok: false, error: "SUPABASE_SELECT_FAILED" }, { status: 500 });
+    console.error("Supabase select error", { code: error.code, message: error.message, details: error.details });
+    return NextResponse.json({ ok: false, error: "SUPABASE_SELECT_FAILED", message: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, mode: "supabase", leads: data });
+  return NextResponse.json({ ok: true, mode: "supabase", leads: data, nurture: buildNurture(resultProfiles.ivf) });
 }

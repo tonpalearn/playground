@@ -12,13 +12,13 @@ Production-ready Next.js app for the BabyAndMom Fertility & Mom Readiness Quiz.
 
 ## What it does
 
-1. Landing page for “เช็กความพร้อมก่อนมีลูก”
-2. Stateful quiz
-3. Generates stage/result/tags
-4. Captures name + LINE/phone
-5. POSTs lead through BFF route `/api/leads`
-6. Saves to Supabase when env is configured; falls back to demo mode locally
-7. Shows LINE preview and CRM/admin view
+1. Real customer-facing form for “เช็กความพร้อมก่อนมีลูก”
+2. Captures name, LINE/phone, readiness answers, consent, and optional note
+3. Generates stage/result/tags server-side
+4. POSTs lead through BFF route `/api/leads`
+5. Saves to Supabase only — no fake customer success path
+6. Returns the saved lead id/result after Supabase insert succeeds
+7. Provides `/api/admin/leads` for latest real Supabase leads
 
 ## Local dev
 
@@ -40,6 +40,10 @@ Health check:
 ```text
 http://localhost:3000/api/health
 ```
+
+## Required production configuration
+
+This is now a real Supabase-backed customer form. If `SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is missing, `/api/leads` returns `503 SUPABASE_NOT_CONFIGURED` and the customer form shows a setup error instead of pretending the lead was saved.
 
 ## Secret-safe setup for this Supabase project
 
