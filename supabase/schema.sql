@@ -17,21 +17,48 @@ create table if not exists public.readiness_leads (
   id_ref text,
   checklist_url text,
   line_user_id text,
+  line_followed_at timestamptz,
+  line_last_event_at timestamptz,
+  checklist_delivered_at timestamptz,
+  checklist_delivery_status text,
   consent boolean not null default false,
   user_agent text,
   ip_hint text
 );
+
+-- Safe migrations for projects where the table already exists.
+alter table public.readiness_leads add column if not exists id_ref text;
+alter table public.readiness_leads add column if not exists checklist_url text;
+alter table public.readiness_leads add column if not exists line_user_id text;
+alter table public.readiness_leads add column if not exists line_followed_at timestamptz;
+alter table public.readiness_leads add column if not exists line_last_event_at timestamptz;
+alter table public.readiness_leads add column if not exists checklist_delivered_at timestamptz;
+alter table public.readiness_leads add column if not exists checklist_delivery_status text;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'readiness_leads_id_ref_allowed_chk'
+      and conrelid = 'public.readiness_leads'::regclass
+  ) then
+    alter table public.readiness_leads
+      add constraint readiness_leads_id_ref_allowed_chk
+      check (
+        id_ref is null
+        or id_ref in ('preconception', 'pregnancy', 'infertility', 'postpartum')
+      );
+  end if;
+end $$;
 
 create index if not exists readiness_leads_created_at_idx on public.readiness_leads (created_at desc);
 create index if not exists readiness_leads_segment_idx on public.readiness_leads (segment);
 create index if not exists readiness_leads_tags_idx on public.readiness_leads using gin (tags);
 create index if not exists readiness_leads_id_ref_idx on public.readiness_leads (id_ref);
 create index if not exists readiness_leads_line_user_id_idx on public.readiness_leads (line_user_id);
-
--- Safe migrations for projects where the table already exists.
-alter table public.readiness_leads add column if not exists id_ref text;
-alter table public.readiness_leads add column if not exists checklist_url text;
-alter table public.readiness_leads add column if not exists line_user_id text;
+create index if not exists readiness_leads_checklist_delivery_status_idx on public.readiness_leads (checklist_delivery_status);
+create index if not exists readiness_leads_checklist_delivered_at_idx on public.readiness_leads (checklist_delivered_at desc);
 
 alter table public.readiness_leads enable row level security;
 

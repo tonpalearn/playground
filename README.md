@@ -63,6 +63,8 @@ Security note: if a service role key was shared in chat, screenshots, or logs, r
 
 ## Supabase setup
 
+### New project
+
 1. Create a Supabase project.
 2. Open SQL Editor.
 3. Run `supabase/schema.sql`.
@@ -79,6 +81,16 @@ LINE_CHANNEL_ACCESS_TOKEN=YOUR_LINE_CHANNEL_ACCESS_TOKEN
 ```
 
 Important: `SUPABASE_SERVICE_ROLE_KEY` is only used in server-side API routes. Never expose it in client code.
+
+### Existing database migration
+
+If your Supabase project already has the old `readiness_leads` table, run this file in Supabase SQL Editor instead of dropping/recreating the table:
+
+```text
+supabase/migrate-old-schema-checklist-line.sql
+```
+
+It only uses `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, creates indexes, and backfills `id_ref` / `checklist_url` from old `answers` / `segment` values when possible.
 
 ## LINE OA Checklist Bot
 
