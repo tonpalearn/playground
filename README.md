@@ -41,6 +41,22 @@ Health check:
 http://localhost:3000/api/health
 ```
 
+## Secret-safe setup for this Supabase project
+
+This repo is already configured for Supabase project URL:
+
+```text
+https://aqklpnjzgtpqotxebthn.supabase.co
+```
+
+Do not commit or paste `SUPABASE_SERVICE_ROLE_KEY` into files, GitHub, or client code. To configure local `.env.local` and optionally push env vars to Vercel without printing the key, run:
+
+```bash
+./scripts/setup-env.sh
+```
+
+Security note: if a service role key was shared in chat, screenshots, or logs, rotate it in Supabase before production traffic.
+
 ## Supabase setup
 
 1. Create a Supabase project.
@@ -49,7 +65,7 @@ http://localhost:3000/api/health
 4. Add Vercel environment variables:
 
 ```bash
-SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_URL=https://aqklpnjzgtpqotxebthn.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
 ADMIN_API_TOKEN=choose-a-secret-token
 NEXT_PUBLIC_LINE_OA_URL=https://lin.ee/YOUR_LINE_OA
