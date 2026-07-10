@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { buildNurture, evaluateAnswers } from "@/lib/quiz";
+import { checklistIdForResultKey, checklistUrl, normalizeChecklistId } from "@/lib/checklists";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
 const payloadSchema = z.object({
@@ -15,6 +16,7 @@ const payloadSchema = z.object({
     treatment: z.string().min(1),
   }),
   note: z.string().trim().max(500).optional(),
+  id_ref: z.string().trim().max(80).optional(),
 });
 
 export async function POST(request: Request) {
@@ -24,8 +26,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "INVALID_PAYLOAD", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { name, contact, consent, source, answers, note } = parsed.data;
+  const { name, contact, consent, source, answers, note, id_ref } = parsed.data;
   const result = evaluateAnswers(answers);
+  const checklistId = normalizeChecklistId(id_ref) || checklistIdForResultKey(result.key);
+  const siteUrl = request.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || undefined;
+  const pdfUrl = checklistUrl(siteUrl, checklistId);
   const supabase = getSupabaseAdmin();
 
   if (!supabase) {
@@ -48,7 +53,9 @@ export async function POST(request: Request) {
     result,
     segment: result.segment,
     score: result.score,
-    tags: [...result.tags, "CUSTOMER_FORM_SUBMITTED", "LINE_CAPTURED"],
+    tags: [...result.tags, "CUSTOMER_FORM_SUBMITTED", "LINE_CAPTURED", `CHECKLIST_${checklistId.toUpperCase()}`],
+    id_ref: checklistId,
+    checklist_url: pdfUrl,
     user_agent: request.headers.get("user-agent") || undefined,
     ip_hint: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
   };
@@ -56,7 +63,7 @@ export async function POST(request: Request) {
   const { data, error } = await supabase
     .from("readiness_leads")
     .insert(record)
-    .select("id, created_at, name, contact, segment, score, tags, result")
+    .select("id, created_at, name, contact, segment, score, tags, result, id_ref, checklist_url")
     .single();
 
   if (error) {

@@ -1,10 +1,12 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { evaluateAnswers, questions, ResultProfile } from "@/lib/quiz";
 
 type ApiLead = {
   id: string;
+  checklist_url?: string;
+  id_ref?: string;
   created_at: string;
   name: string;
   contact: string;
@@ -36,10 +38,17 @@ export default function Home() {
   const [status, setStatus] = useState<SubmitState>("idle");
   const [message, setMessage] = useState("");
   const [lead, setLead] = useState<ApiLead | null>(null);
+  const [idRef, setIdRef] = useState("");
 
   const resultPreview = useMemo(() => evaluateAnswers(answers), [answers]);
   const allAnswered = questions.every((question) => Boolean(answers[question.key]));
   const canSubmit = name.trim() && contact.trim() && consent && allAnswered && status !== "saving";
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("id_ref") || params.get("ref") || "";
+    setIdRef(ref);
+  }, []);
 
   function setAnswer(key: string, value: string) {
     setAnswers((prev) => ({ ...prev, [key]: value }));
@@ -67,6 +76,7 @@ export default function Home() {
           consent,
           source: "customer-form",
           note,
+          id_ref: idRef,
           answers,
         }),
       });
@@ -175,6 +185,10 @@ export default function Home() {
             </div>
           </div>
           <label className="full-label">
+            id_ref จากแคมเปญ / LINE OA
+            <input value={idRef} onChange={(event) => setIdRef(event.target.value)} placeholder="เช่น preconception, pregnancy, infertility, postpartum" />
+          </label>
+          <label className="full-label">
             สิ่งที่อยากถาม / เป้าหมายตอนนี้
             <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="เช่น กำลังจะเริ่ม IVF เดือนหน้า อยากเตรียมโภชนาการและคำถามคุยแพทย์" rows={4} />
           </label>
@@ -195,6 +209,7 @@ export default function Home() {
             <span className="eyebrow">บันทึกสำเร็จ #{lead.id.slice(0, 8)}</span>
             <h2>{lead.result.title}</h2>
             <p>{lead.result.desc}</p>
+            {lead.checklist_url && <p className="checklist-download"><a href={lead.checklist_url} target="_blank" rel="noreferrer">ดาวน์โหลด PDF Checklist ของคุณ</a></p>}
             <div className="tag-list">
               {lead.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}
             </div>

@@ -19,7 +19,8 @@ export const questions: Question[] = [
   { key: "stage", title: "ตอนนี้คุณอยู่ช่วงไหน?", desc: "เลือกสถานการณ์ที่ใกล้เคียงที่สุด", options: [
     { value: "pre", title: "กำลังเตรียมมีลูก", desc: "ยังไม่ได้เริ่มจริงจัง แต่อยากเตรียมร่างกาย" },
     { value: "try", title: "พยายามมีลูก 6–12 เดือน", desc: "เริ่มกังวลว่าควรตรวจอะไร" },
-    { value: "ivf", title: "กำลังเตรียม IUI/IVF/ICSI", desc: "มีแผนพบแพทย์หรือทำหัตถการ" },
+    { value: "ivf", title: "มีบุตรยาก / เตรียม IUI/IVF/ICSI", desc: "พยายามมาระยะหนึ่งหรือมีแผนพบแพทย์" },
+    { value: "preg", title: "กำลังตั้งครรภ์", desc: "อยากดูแลโภชนาการและการฝากครรภ์" },
     { value: "post", title: "หลังคลอด / ให้นม", desc: "อยากดูแลน้ำนมและการฟื้นตัว" }
   ]},
   { key: "age", title: "ช่วงอายุของคุณ?", desc: "ใช้เพื่อประเมินความเร่งด่วนของ next step", options: [
@@ -73,6 +74,17 @@ export const resultProfiles: Record<string, ResultProfile> = {
     productBridge: "IVF/ICSI Prep Bundle + Protein Support + checklist คุยแพทย์",
     nextAction: "ส่ง IVF/ICSI 30-day checklist + high-intent consult offer"
   },
+
+  pregnancy: {
+    key: "pregnancy", title: "คุณอยู่กลุ่มกำลังตั้งครรภ์", segment: "Pregnancy Nutrition Navigator", score: 74,
+    tags: ["STAGE_PREGNANCY", "PRODUCT_INTEREST_PROTEIN", "INTENT_PRENATAL_CARE"],
+    desc: "เหมาะกับ checklist ฝากครรภ์ โภชนาการที่ควรถามแพทย์ อาการเตือน และการดูแลน้ำหนัก/โปรตีนอย่างปลอดภัย",
+    priorities: ["ติดตามนัดฝากครรภ์และผลตรวจสำคัญ", "เช็กอาการเตือนที่ควรพบแพทย์ทันที", "วางแผนโภชนาการและโปรตีนตามคำแนะนำแพทย์"],
+    doctorQuestions: ["ควรเสริมสารอาหารอะไร และควรเลี่ยงอะไร?", "น้ำหนักขึ้นตามเกณฑ์หรือไม่?", "อาการแบบไหนควรรีบมาพบแพทย์?"],
+    nutrition: ["เน้นอาหารครบหมู่และโปรตีนที่เหมาะสม", "แจ้งแพทย์ทุกครั้งก่อนใช้อาหารเสริม", "หลีกเลี่ยง claim รักษาหรือป้องกันภาวะแทรกซ้อน"],
+    productBridge: "Pregnancy Nutrition Support + checklist ฝากครรภ์แบบ claim-safe",
+    nextAction: "ส่ง Pregnancy Checklist + prenatal nutrition navigator"
+  },
   postpartum: {
     key: "postpartum", title: "คุณอยู่กลุ่มหลังคลอด / ให้นม", segment: "Postpartum & Milk", score: 69,
     tags: ["STAGE_POSTPARTUM", "CONCERN_MILK", "PRODUCT_INTEREST_PROTEIN"],
@@ -97,6 +109,7 @@ export const resultProfiles: Record<string, ResultProfile> = {
 
 export function evaluateAnswers(answers: Answers): ResultProfile {
   if (answers.stage === "post") return resultProfiles.postpartum;
+  if (answers.stage === "preg" || answers.treatment === "pregnant") return resultProfiles.pregnancy;
   if (answers.age === "male" || answers.concern === "sperm") return resultProfiles.male;
   if (answers.stage === "ivf" || answers.treatment === "ivfplan" || answers.concern === "lining") return resultProfiles.ivf;
   if (answers.stage === "try" || answers.treatment === "doctor" || answers.age === "35plus") return resultProfiles.trying;

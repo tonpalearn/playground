@@ -28,6 +28,9 @@ SUPABASE_URL=${PROJECT_URL}
 SUPABASE_SERVICE_ROLE_KEY=${SERVICE_KEY}
 ADMIN_API_TOKEN=${ADMIN_API_TOKEN}
 NEXT_PUBLIC_LINE_OA_URL=${LINE_OA}
+NEXT_PUBLIC_SITE_URL=https://bam-ai-quiz.vercel.app
+LINE_CHANNEL_SECRET=
+LINE_CHANNEL_ACCESS_TOKEN=
 EOF
 chmod 600 .env.local
 
@@ -40,6 +43,8 @@ if command -v vercel >/dev/null 2>&1; then
     printf '%s' "${SERVICE_KEY}" | vercel env add SUPABASE_SERVICE_ROLE_KEY production
     printf '%s' "${ADMIN_API_TOKEN}" | vercel env add ADMIN_API_TOKEN production
     printf '%s' "${LINE_OA}" | vercel env add NEXT_PUBLIC_LINE_OA_URL production
+    printf '%s' "https://bam-ai-quiz.vercel.app" | vercel env add NEXT_PUBLIC_SITE_URL production
+    echo "Add LINE_CHANNEL_SECRET and LINE_CHANNEL_ACCESS_TOKEN manually in Vercel after creating the LINE Messaging API channel."
     echo "Added production env vars to Vercel. Repeat for preview/development if needed."
   fi
 else

@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabase
     .from("readiness_leads")
-    .select("id, created_at, name, contact, source, segment, score, tags, result")
+    .select("id, created_at, name, contact, source, segment, score, tags, result, id_ref, checklist_url")
     .order("created_at", { ascending: false })
     .limit(50);
 

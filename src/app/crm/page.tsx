@@ -11,6 +11,8 @@ type Lead = {
   segment: string;
   score: number;
   tags: string[];
+  id_ref?: string;
+  checklist_url?: string;
   result?: {
     title?: string;
     desc?: string;
@@ -108,6 +110,7 @@ export default function CrmPage() {
               <span className="eyebrow">#{selected.id.slice(0, 8)}</span>
               <h2>{selected.name}</h2>
               <p className="lead small-lead">{selected.contact} • {selected.segment} • score {selected.score}</p>
+              {selected.checklist_url && <p className="checklist-download"><a href={selected.checklist_url} target="_blank" rel="noreferrer">เปิด PDF Checklist ({selected.id_ref || "auto"})</a></p>}
               <div className="tag-list">{selected.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}</div>
               <div className="result-grid crm-result-grid">
                 <article className="info-card"><h3>Result</h3><p>{selected.result?.title || selected.segment}</p><p className="muted">{selected.result?.desc || "-"}</p></article>

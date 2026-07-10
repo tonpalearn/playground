@@ -73,9 +73,47 @@ SUPABASE_URL=https://aqklpnjzgtpqotxebthn.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
 ADMIN_API_TOKEN=choose-a-secret-token
 NEXT_PUBLIC_LINE_OA_URL=https://lin.ee/YOUR_LINE_OA
+NEXT_PUBLIC_SITE_URL=https://bam-ai-quiz.vercel.app
+LINE_CHANNEL_SECRET=YOUR_LINE_CHANNEL_SECRET
+LINE_CHANNEL_ACCESS_TOKEN=YOUR_LINE_CHANNEL_ACCESS_TOKEN
 ```
 
 Important: `SUPABASE_SERVICE_ROLE_KEY` is only used in server-side API routes. Never expose it in client code.
+
+## LINE OA Checklist Bot
+
+Webhook endpoint:
+
+```text
+https://bam-ai-quiz.vercel.app/api/line/webhook
+```
+
+LINE setup:
+
+1. LINE Developers → Messaging API → Webhook URL = endpoint above.
+2. Enable webhook.
+3. Set Vercel env vars `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN`.
+4. Use `NEXT_PUBLIC_SITE_URL=https://bam-ai-quiz.vercel.app` so PDF links in LINE point to production.
+
+Checklist PDFs are served from:
+
+```text
+/checklists/preconception.pdf
+/checklists/pregnancy.pdf
+/checklists/infertility.pdf
+/checklists/postpartum.pdf
+```
+
+Supported `id_ref` values:
+
+| id_ref | PDF checklist |
+|---|---|
+| `preconception` | เตรียมมีลูก |
+| `pregnancy` | กำลังตั้งครรภ์ |
+| `infertility` | มีบุตรยาก / IVF / ICSI |
+| `postpartum` | หลังคลอด / ให้นม |
+
+Important LINE limitation: a normal LINE OA `follow` webhook does not reliably include arbitrary website `id_ref` from an add-friend link. This implementation supports automatic sending when LINE provides a referral/ref value, postback data, or when the user sends a text such as `id_ref pregnancy`. If LINE does not pass ref on follow, the bot sends a menu with all 4 PDF checklists.
 
 ## BFF API design
 
