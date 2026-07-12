@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { buildNurture, evaluateAnswers } from "@/lib/quiz";
-import { checklistIdForResultKey, checklistUrl, normalizeChecklistId } from "@/lib/checklists";
+import { checklistIdForResultKey, checklistUrl } from "@/lib/checklists";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { generateTicketCode } from "@/lib/tickets";
 
 const payloadSchema = z.object({
   name: z.string().trim().min(1, "กรุณากรอกชื่อ").max(80),
@@ -16,7 +17,6 @@ const payloadSchema = z.object({
     treatment: z.string().min(1),
   }),
   note: z.string().trim().max(500).optional(),
-  id_ref: z.string().trim().max(80).optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,9 +26,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "INVALID_PAYLOAD", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { name, contact, consent, source, answers, note, id_ref } = parsed.data;
+  const { name, contact, consent, source, answers, note } = parsed.data;
   const result = evaluateAnswers(answers);
-  const checklistId = normalizeChecklistId(id_ref) || checklistIdForResultKey(result.key);
+  const checklistId = checklistIdForResultKey(result.key);
   const siteUrl = request.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || undefined;
   const pdfUrl = checklistUrl(siteUrl, checklistId);
   const supabase = getSupabaseAdmin();
@@ -44,32 +44,44 @@ export async function POST(request: Request) {
     );
   }
 
-  const record = {
-    name,
-    contact,
-    consent,
-    source: source || "customer-form",
-    answers: { ...answers, note: note || "" },
-    result,
-    segment: result.segment,
-    score: result.score,
-    tags: [...result.tags, "CUSTOMER_FORM_SUBMITTED", "LINE_CAPTURED", `CHECKLIST_${checklistId.toUpperCase()}`],
-    id_ref: checklistId,
-    checklist_url: pdfUrl,
-    user_agent: request.headers.get("user-agent") || undefined,
-    ip_hint: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
-  };
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const ticketCode = generateTicketCode();
+    const record = {
+      name,
+      contact,
+      consent,
+      source: source || "customer-form",
+      answers: { ...answers, note: note || "" },
+      result,
+      segment: result.segment,
+      score: result.score,
+      tags: [...result.tags, "CUSTOMER_FORM_SUBMITTED", "LINE_CAPTURED", `CHECKLIST_${checklistId.toUpperCase()}`, "TICKET_CODE_ISSUED"],
+      id_ref: checklistId,
+      checklist_url: pdfUrl,
+      ticket_code: ticketCode,
+      checklist_delivery_status: "pending_ticket",
+      user_agent: request.headers.get("user-agent") || undefined,
+      ip_hint: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
+    };
 
-  const { data, error } = await supabase
-    .from("readiness_leads")
-    .insert(record)
-    .select("id, created_at, name, contact, segment, score, tags, result, id_ref, checklist_url")
-    .single();
+    const { data, error } = await supabase
+      .from("readiness_leads")
+      .insert(record)
+      .select("id, created_at, name, contact, segment, score, tags, result, id_ref, checklist_url, ticket_code, checklist_delivery_status")
+      .single();
 
-  if (error) {
+    if (!error) {
+      return NextResponse.json({ ok: true, mode: "supabase", lead: data, result, nurture: buildNurture(result) });
+    }
+
+    if (error.code === "23505" && attempt < maxAttempts) {
+      continue;
+    }
+
     console.error("Supabase insert error", { code: error.code, message: error.message, details: error.details });
     return NextResponse.json({ ok: false, error: "SUPABASE_INSERT_FAILED", message: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, mode: "supabase", lead: data, result, nurture: buildNurture(result) });
+  return NextResponse.json({ ok: false, error: "TICKET_CODE_GENERATION_FAILED", message: "สร้าง ticket code ไม่สำเร็จ โปรดลองใหม่" }, { status: 500 });
 }

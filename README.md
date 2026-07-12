@@ -17,8 +17,9 @@ Production-ready Next.js app for the BabyAndMom Fertility & Mom Readiness Quiz.
 3. Generates stage/result/tags server-side
 4. POSTs lead through BFF route `/api/leads`
 5. Saves to Supabase only — no fake customer success path
-6. Returns the saved lead id/result after Supabase insert succeeds
-7. Provides `/api/admin/leads` for latest real Supabase leads
+6. Returns a customer-facing `ticket_code` after Supabase insert succeeds
+7. Customer adds LINE OA and types the ticket code to receive the correct PDF checklist
+8. Provides `/api/admin/leads` for latest real Supabase leads
 
 ## Local dev
 
@@ -125,7 +126,7 @@ Supported `id_ref` values:
 | `infertility` | มีบุตรยาก / IVF / ICSI |
 | `postpartum` | หลังคลอด / ให้นม |
 
-Important LINE limitation: a normal LINE OA `follow` webhook does not reliably include arbitrary website `id_ref` from an add-friend link. This implementation supports automatic sending when LINE provides a referral/ref value, postback data, or when the user sends a text such as `id_ref pregnancy`. If LINE does not pass ref on follow, the bot sends a menu with all 4 PDF checklists.
+Important LINE limitation: a normal LINE OA `follow` webhook does not reliably include arbitrary website `id_ref` from an add-friend link. This implementation now avoids that weak point: the web form issues a unique `ticket_code` such as `BAM-ABC-123`; after adding LINE OA, the customer types that ticket code and the bot looks up the lead in Supabase, binds `line_user_id`, and replies with the PDF checklist that matches that lead's `id_ref`.
 
 ## BFF API design
 
@@ -153,8 +154,10 @@ Response:
 ```json
 {
   "ok": true,
-  "mode": "supabase | demo",
-  "lead": {},
+  "mode": "supabase",
+  "lead": {
+    "ticket_code": "BAM-ABC-123"
+  },
   "result": {},
   "nurture": []
 }

@@ -6,6 +6,7 @@
 --   - id_ref: customer/checklist reference such as preconception, pregnancy, infertility, postpartum
 --   - checklist_url: resolved PDF checklist URL/path for the lead
 --   - line_user_id: LINE Messaging API userId when the OA webhook can bind it
+--   - ticket_code: short code shown to customer after form submit; customer types it in LINE OA
 --   - delivery tracking fields for future LINE delivery auditing
 --   - indexes for CRM/webhook lookup
 --
@@ -29,6 +30,7 @@ alter table public.readiness_leads
   add column if not exists id_ref text,
   add column if not exists checklist_url text,
   add column if not exists line_user_id text,
+  add column if not exists ticket_code text,
   add column if not exists line_followed_at timestamptz,
   add column if not exists line_last_event_at timestamptz,
   add column if not exists checklist_delivered_at timestamptz,
@@ -97,12 +99,14 @@ where checklist_url is null
 
 create index if not exists readiness_leads_id_ref_idx on public.readiness_leads (id_ref);
 create index if not exists readiness_leads_line_user_id_idx on public.readiness_leads (line_user_id);
+create unique index if not exists readiness_leads_ticket_code_uidx on public.readiness_leads (ticket_code) where ticket_code is not null;
 create index if not exists readiness_leads_checklist_delivery_status_idx on public.readiness_leads (checklist_delivery_status);
 create index if not exists readiness_leads_checklist_delivered_at_idx on public.readiness_leads (checklist_delivered_at desc);
 
 comment on column public.readiness_leads.id_ref is 'Canonical checklist reference: preconception, pregnancy, infertility, postpartum.';
 comment on column public.readiness_leads.checklist_url is 'PDF checklist URL/path resolved for this lead.';
 comment on column public.readiness_leads.line_user_id is 'LINE Messaging API userId when the OA webhook/LIFF flow can bind this lead.';
+comment on column public.readiness_leads.ticket_code is 'Short customer-facing code used to claim the correct PDF checklist in LINE OA.';
 comment on column public.readiness_leads.line_followed_at is 'Timestamp when the LINE OA follow/bind event was observed.';
 comment on column public.readiness_leads.line_last_event_at is 'Timestamp of the most recent LINE webhook event for this lead/user.';
 comment on column public.readiness_leads.checklist_delivered_at is 'Timestamp when the checklist was sent or marked delivered.';

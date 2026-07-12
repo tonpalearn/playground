@@ -1,12 +1,14 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { evaluateAnswers, questions, ResultProfile } from "@/lib/quiz";
 
 type ApiLead = {
   id: string;
   checklist_url?: string;
   id_ref?: string;
+  ticket_code?: string;
+  checklist_delivery_status?: string;
   created_at: string;
   name: string;
   contact: string;
@@ -38,17 +40,10 @@ export default function Home() {
   const [status, setStatus] = useState<SubmitState>("idle");
   const [message, setMessage] = useState("");
   const [lead, setLead] = useState<ApiLead | null>(null);
-  const [idRef, setIdRef] = useState("");
 
   const resultPreview = useMemo(() => evaluateAnswers(answers), [answers]);
   const allAnswered = questions.every((question) => Boolean(answers[question.key]));
   const canSubmit = name.trim() && contact.trim() && consent && allAnswered && status !== "saving";
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const ref = params.get("id_ref") || params.get("ref") || "";
-    setIdRef(ref);
-  }, []);
 
   function setAnswer(key: string, value: string) {
     setAnswers((prev) => ({ ...prev, [key]: value }));
@@ -76,7 +71,6 @@ export default function Home() {
           consent,
           source: "customer-form",
           note,
-          id_ref: idRef,
           answers,
         }),
       });
@@ -86,7 +80,7 @@ export default function Home() {
       }
       setLead(json.lead);
       setStatus("success");
-      setMessage("ส่งข้อมูลสำเร็จ ทีมงาน BabyAndMom จะติดต่อกลับตามช่องทางที่คุณให้ไว้");
+      setMessage("ส่งข้อมูลสำเร็จ ระบบออก Ticket Code ให้แล้ว กรุณาเพิ่ม LINE OA แล้วพิมพ์ ticket เพื่อรับ PDF checklist ของคุณ");
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "ส่งข้อมูลไม่สำเร็จ โปรดลองใหม่");
@@ -100,13 +94,13 @@ export default function Home() {
           <span className="eyebrow">BabyAndMom Fertility & Mom Readiness</span>
           <h1>เช็กความพร้อมก่อนมีลูก</h1>
           <p className="lead">
-            กรอกแบบฟอร์มนี้เพื่อรับผลประเมินเบื้องต้นและ checklist ที่ตรงกับ stage ของคุณ
-            ข้อมูลจะถูกบันทึกเข้า Supabase จริงผ่าน server-side API ไม่ใช่ mock
+            กรอกแบบฟอร์มนี้เพื่อรับผลประเมินเบื้องต้นและ Ticket Code ส่วนตัว
+            แล้วนำ ticket ไปพิมพ์ใน LINE OA เพื่อรับ PDF checklist ที่ตรงกับ stage ของคุณ
           </p>
           <div className="trust-row">
             <span>บันทึกเข้า Supabase</span>
             <span>ไม่เปิดเผย service key ฝั่ง browser</span>
-            <span>Claim-safe wellness copy</span>
+            <span>ออก Ticket Code ให้ลูกค้า</span>
           </div>
           <p className="disclaimer">
             ข้อมูลนี้เพื่อการศึกษาและการเตรียมความพร้อม ไม่ใช่การวินิจฉัยหรือรักษา ใช้ร่วมกับคำแนะนำจากแพทย์เสมอ
@@ -185,10 +179,6 @@ export default function Home() {
             </div>
           </div>
           <label className="full-label">
-            id_ref จากแคมเปญ / LINE OA
-            <input value={idRef} onChange={(event) => setIdRef(event.target.value)} placeholder="เช่น preconception, pregnancy, infertility, postpartum" />
-          </label>
-          <label className="full-label">
             สิ่งที่อยากถาม / เป้าหมายตอนนี้
             <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="เช่น กำลังจะเริ่ม IVF เดือนหน้า อยากเตรียมโภชนาการและคำถามคุยแพทย์" rows={4} />
           </label>
@@ -209,7 +199,13 @@ export default function Home() {
             <span className="eyebrow">บันทึกสำเร็จ #{lead.id.slice(0, 8)}</span>
             <h2>{lead.result.title}</h2>
             <p>{lead.result.desc}</p>
-            {lead.checklist_url && <p className="checklist-download"><a href={lead.checklist_url} target="_blank" rel="noreferrer">ดาวน์โหลด PDF Checklist ของคุณ</a></p>}
+            {lead.ticket_code && (
+              <div className="ticket-box">
+                <span>Ticket Code สำหรับรับ PDF ใน LINE OA</span>
+                <strong>{lead.ticket_code}</strong>
+                <p>เพิ่ม LINE OA แล้วพิมพ์รหัสนี้ ระบบจะส่ง PDF checklist ตามประเภทของคุณให้อัตโนมัติ</p>
+              </div>
+            )}
             <div className="tag-list">
               {lead.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}
             </div>

@@ -13,6 +13,9 @@ type Lead = {
   tags: string[];
   id_ref?: string;
   checklist_url?: string;
+  ticket_code?: string;
+  checklist_delivery_status?: string;
+  line_user_id?: string;
   result?: {
     title?: string;
     desc?: string;
@@ -110,6 +113,7 @@ export default function CrmPage() {
               <span className="eyebrow">#{selected.id.slice(0, 8)}</span>
               <h2>{selected.name}</h2>
               <p className="lead small-lead">{selected.contact} • {selected.segment} • score {selected.score}</p>
+              {selected.ticket_code && <div className="ticket-box"><span>Ticket Code</span><strong>{selected.ticket_code}</strong><p>Status: {selected.checklist_delivery_status || "pending"}{selected.line_user_id ? ` • LINE bound` : ""}</p></div>}
               {selected.checklist_url && <p className="checklist-download"><a href={selected.checklist_url} target="_blank" rel="noreferrer">เปิด PDF Checklist ({selected.id_ref || "auto"})</a></p>}
               <div className="tag-list">{selected.tags.map((tag, idx) => <span className={tagClass(idx)} key={tag}>{tag}</span>)}</div>
               <div className="result-grid crm-result-grid">

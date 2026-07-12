@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { checklists, ChecklistId, checklistUrl, normalizeChecklistId } from "@/lib/checklists";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { normalizeTicketCode } from "@/lib/tickets";
 
 type LineEvent = {
   type: string;
@@ -22,29 +24,73 @@ function verifySignature(rawBody: string, signature: string | null) {
   return crypto.timingSafeEqual(expected, received);
 }
 
+type TicketLead = {
+  id: string;
+  name: string;
+  ticket_code: string;
+  id_ref: ChecklistId;
+  checklist_url?: string;
+};
+
+function extractTicketCode(event: LineEvent) {
+  const text = event.message?.type === "text" ? event.message.text || "" : "";
+  const postback = event.postback?.data || "";
+  return normalizeTicketCode(text) || normalizeTicketCode(postback);
+}
+
 function extractChecklistId(event: LineEvent): ChecklistId | null {
   const postback = event.postback?.data || "";
   const postbackMatch = postback.match(/(?:id_ref|checklist)=([^&]+)/i);
   const text = event.message?.type === "text" ? event.message.text || "" : "";
-  const textMatch = text.match(/(?:id_ref|checklist|BAM)[:\s_-]*([a-zA-Z0-9_-]+)/i);
-  return normalizeChecklistId(event.referral?.ref)
-    || normalizeChecklistId(event.follow?.ref)
-    || normalizeChecklistId(postbackMatch?.[1])
+  const textMatch = text.match(/(?:id_ref|checklist)[:\s_-]*([a-zA-Z0-9_-]+)/i);
+  return normalizeChecklistId(postbackMatch?.[1])
     || normalizeChecklistId(textMatch?.[1])
     || null;
 }
 
-function checklistMessage(id: ChecklistId, baseUrl: string | undefined) {
+async function findLeadByTicket(ticketCode: string, lineUserId: string | undefined): Promise<TicketLead | null> {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("readiness_leads")
+    .select("id, name, ticket_code, id_ref, checklist_url")
+    .eq("ticket_code", ticketCode)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Ticket lookup failed", { code: error.code, message: error.message });
+    return null;
+  }
+  if (!data?.id_ref || !normalizeChecklistId(data.id_ref)) return null;
+
+  await supabase
+    .from("readiness_leads")
+    .update({
+      line_user_id: lineUserId,
+      line_last_event_at: new Date().toISOString(),
+      checklist_delivered_at: new Date().toISOString(),
+      checklist_delivery_status: "sent_by_ticket",
+    })
+    .eq("id", data.id);
+
+  return data as TicketLead;
+}
+
+function checklistMessage(id: ChecklistId, baseUrl: string | undefined, lead?: Pick<TicketLead, "name" | "ticket_code" | "checklist_url">) {
   const checklist = checklists[id];
-  const url = checklistUrl(baseUrl, id);
+  const url = lead?.checklist_url || checklistUrl(baseUrl, id);
+  const greeting = lead ? `คุณ${lead.name} Ticket: ${lead.ticket_code}\n` : "";
   return [
-    { type: "text", text: `${checklist.title}\n${checklist.description}\n\nดาวน์โหลด PDF: ${url}\n\nข้อมูลนี้เพื่อการศึกษา ไม่ใช่การวินิจฉัยหรือรักษา` },
+    { type: "text", text: `${greeting}${checklist.title}\n${checklist.description}\n\nดาวน์โหลด PDF: ${url}\n\nข้อมูลนี้เพื่อการศึกษา ไม่ใช่การวินิจฉัยหรือรักษา` },
   ];
 }
 
-function menuMessage(baseUrl: string | undefined) {
-  const lines = Object.values(checklists).map((item) => `• ${item.title}: ${checklistUrl(baseUrl, item.id)}`);
-  return [{ type: "text", text: `สวัสดีค่ะ ขอบคุณที่เพิ่ม BabyAndMom OA\n\nเลือก checklist ที่ต้องการจากลิงก์ด้านล่าง หรือพิมพ์ id_ref เช่น pregnancy / infertility\n\n${lines.join("\n")}` }];
+function menuMessage() {
+  return [{ type: "text", text: "สวัสดีค่ะ ขอบคุณที่เพิ่ม BabyAndMom OA\n\nกรุณาพิมพ์ Ticket Code ที่ได้รับหลังกรอกฟอร์ม เช่น BAM-ABC-123\n\nระบบจะตรวจ ticket แล้วส่ง PDF checklist ที่ตรงกับประเภทของคุณให้อัตโนมัติ" }];
+}
+
+function ticketNotFoundMessage(ticketCode: string) {
+  return [{ type: "text", text: `ยังไม่พบ Ticket Code: ${ticketCode}\n\nกรุณาตรวจตัวอักษร/ตัวเลขอีกครั้ง หรือกลับไปกรอกฟอร์มเพื่อรับ ticket ใหม่` }];
 }
 
 async function reply(replyToken: string | undefined, messages: unknown[]) {
@@ -75,13 +121,25 @@ export async function POST(request: Request) {
 
   await Promise.all((body.events || []).map(async (event) => {
     if (!event.replyToken) return;
+
+    const ticketCode = extractTicketCode(event);
+    if (ticketCode) {
+      const lead = await findLeadByTicket(ticketCode, event.source?.userId);
+      if (lead) {
+        await reply(event.replyToken, checklistMessage(lead.id_ref, baseUrl, lead));
+      } else {
+        await reply(event.replyToken, ticketNotFoundMessage(ticketCode));
+      }
+      return;
+    }
+
     const id = extractChecklistId(event);
     if (id) {
       await reply(event.replyToken, checklistMessage(id, baseUrl));
       return;
     }
     if (event.type === "follow" || event.type === "message") {
-      await reply(event.replyToken, menuMessage(baseUrl));
+      await reply(event.replyToken, menuMessage());
     }
   }));
 
